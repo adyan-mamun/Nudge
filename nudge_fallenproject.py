@@ -24,7 +24,7 @@ class API_input(Nudge):     # will read JSON formatted messages for times and da
 
     def date_time_domain(self, service):
 
-        self.service = sevice
+        self.service = service
         self.time_now = datetime.now(self.tz)
         self.time_four_weeks = self.time_now + timedelta(weeks=4)
         self.time_min = self.time_now.isoformat()
@@ -42,7 +42,7 @@ class API_input(Nudge):     # will read JSON formatted messages for times and da
     
         # Pagination --> taking all the stuff it can and then getting the next page until fourweeks
 
-            data = service.events().list(
+            data = self.service.events().list(
                 calendarId="primary",
                 timeMin = self.time_now,
                 timeMax = self.time_four_weeks,
@@ -51,19 +51,27 @@ class API_input(Nudge):     # will read JSON formatted messages for times and da
                 orderBy="startTime",
                 pageToken=page_token
             ).execute()
+            
+            self.event.extend(data.get("items", []))
+
+            page_token = data.get("nextPageToken")
+
+            while not page_token:
+                break
+
+            return {
+                "id": data.get("id"),
+                "summary": data.get("title"),
+                "description": data.get("notes"),
+                "start": data.get("start"),
+                "end": data.get("end"),
+                "tz": self.date_time_domain(),
+        }
 
         event.extend(data.get("items", []))
 
         page_token = data.get("nextPageToken")
 
-        return {                             # for mat :P
-            "id": data.get("id"),
-            "summary": data.get("title"),
-            "description": data.get("notes"),
-            "start": data.get("start"),
-            "end": data.get("end"),
-            "tz": date_time_domain()
-        }
     # the format and nessecary info is fetched individualy and stored in the new dict format
 
     
@@ -72,39 +80,44 @@ class API_input(Nudge):     # will read JSON formatted messages for times and da
     # Pagination --> taking all the stuff it can and then getting the next page until fourweeks
 
         while True:                          # fetchy fetchy
-            data = service.tasks().list(
+            data = self.service.tasks().list(
                 tasklist="@default",
                 maxResults=100,
                 showCompleted=False,
-                pageToken=page_token
-        
+
+                pageToken = page_token
+
             ).execute()
 
-            tasks.extend(data.get("items", []))
+            self.task.extend(data.get("items", []))
 
             page_token = data.get("nextPageToken")
 
             while not page_token:
                 break
+
+
+            return {                             # for mat :P
+                "id": data.get("id"),
+                "title": data.get("title"),
+                "description": data.get("notes"),
+                "status": data.get("status"),
+                "due": data.get("due"),
+                "updated": data.get("updated"),
+                "parent_id": data.get("parent"),
+                "url": data.get("webViewLink")}
         
-        return {                             # for mat :P
-            "id": data.get("id"),
-            "title": data.get("title"),
-            "description": data.get("notes"),
-            "status": data.get("status"),
-            "due": data.get("due"),
-            "updated": data.get("updated"),
-            "parent_id": data.get("parent"),
-            "url": data.get("webViewLink")
-    }
+
+
+
     # the format and nessecary info is fetched individualy and stored in the new dict format
         
     
     def compile_all_schedule(self):    # compiling it
 
-        for item in requests.get("items", []):
+        for item in self.requests.get("items", []):
 
-            event = format_event(item)
+            event = self.fetchnformat_event(item)
             self.all_schedule.append(event)
         
         print(self.all_schedule)  # jst to check
@@ -113,9 +126,9 @@ class API_input(Nudge):     # will read JSON formatted messages for times and da
 
     def compile_all_tasks(self):    # compiling it
 
-        for item in requests.get("items", []):
+        for item in self.requests.get("items", []):
 
-            task = format_tasks(item)
+            task = self.fetchnformat_tasks(item)
             self.all_task.append(task)
 
 
@@ -140,55 +153,61 @@ class schedule_organiser(user_input): # will organise all aspects of schedule
 
         for task in all_task:
 
-            date_time_domain()
+            self.date_time_domain()
             due = datetime.isoformat(task.get("due"))
             self.time_till_task = due - self.time_now
             
             return self.time_till_task
         
-    def time_bfr_event(self.self.all_schedule):
+    def time_bfr_event(self, all_schedule):
 
-        for event in all_schedule:
+        for event in self.all_schedule:
 
-            date_time_domain()
+            self.date_time_domain()
             event_time = datetime.isoformat(event.get("start"))
             self.time_till_event = event_time - self.time_now
 
 
 
-    def priority_task(self, self.all_task): 
+    def priority_task(self, all_task): 
 
     # sm variable will be defined through user input, need to make it first
        
-        for task in self.all_task:
+        for task in all_task:
              
             if self.summative == True:
                 priority += 3
-                task.update("priority": priority)
+                task.update({"priority": priority})
             elif self.summative == False:  # if its formative
                 priority += 1
-                task.update("priority": priority)
-            elif self.HW == TRUE:
+                task.update({"priority": priority})
+
+            if self.HW == True:
                 priority += 1
-                task.update("priority": priority)
-            elif self.time_till_task<= timedelta(day = 1):
+                task.update({"priority": priority})
+
+            if self.time_till_task<= timedelta(day = 1):
                 priority += 3
-                task.update("priority": priority)
-            elif self.time_till_task <= timedelta(day = 2):
+                task.update({"priority": priority})
+
+            if self.time_till_task <= timedelta(day = 2):
                 priority += 2
-                task.update("priority": priority)
+                task.update({"priority": priority})
             elif self.time_till_task <= timedelta(day = 3):
                 priority += 1
-                task.update("priority": priority)
-            elif self.time_till_task >= timedelta(day = 4):
+                task.update({"priority": priority})
+
+            if self.time_till_task >= timedelta(day = 4):
                 priority += 0.5
-                task.update("priority": priority)
-            elif self.motivation == True:
+                task.update({"priority": priority})
+
+            if self.motivation == True:
                 priority += 1
-                task.update("priority": priority)
-            elif self.motivation == False:
+                task.update({"priority": priority})
+
+            if self.motivation == False:
                 priority += 1.5
-                task.update("priority": priority)
+                task.update({"priority": priority})
 
             return task
             
@@ -207,10 +226,10 @@ class display_module(task_prompter): # will use pygame to display everything
     pass
 
 
-while True:
-    fetchnformat_event()
-    fetchnformat_tasks()
-    compile_all_schedule()
-    compile_all_tasks()
+'''while True:
+    self.fetchnformat_event()
+    self.fetchnformat_tasks()
+    self.compile_all_schedule()
+    self.compile_all_tasks()
     # update_time()
-    # prompt_person()
+    # prompt_person()'''
